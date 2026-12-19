@@ -222,7 +222,7 @@ function frame(now){
  const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;const t=(now-start)/1000;
  const wrapped=MSGS.map(m=>wrap(m,Math.max(12,cols-4)));
  const msgRows=Math.min(3,Math.max(...wrapped.map(w=>w.length)));
- viewRows=Math.max(6,rows-msgRows-1-1);scale=Math.max(1,Math.min((viewRows-2)/1.8,(cols-2)/(innerWidth<innerHeight?3.9:3.5)));
+ viewRows=Math.max(6,rows-msgRows-1-1);scale=Math.max(1,Math.min((viewRows-2)/1.8,(cols-2)/(innerWidth<innerHeight?3.0:3.5)));
  const K=Math.round(clamp(scale/24,.6,1.6)*4)/4;if(K!==sceneK){scene=buildScene(K);sceneK=K}
  if(spinOn)ang+=SPIN*spinMul*dt;particles(dt);
  CH.fill(' ');CL.fill(0);Z.fill(-1e9);
