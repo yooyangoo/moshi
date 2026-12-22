@@ -2,12 +2,13 @@
 <html lang="en"><head><meta charset="utf-8"><title>please work</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}
+#safe{position:fixed;top:0;height:env(safe-area-inset-top,0px);width:0}
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:#000;z-index:5}
 #bar button{flex:1 1 0;max-width:110px;min-height:44px;padding:0 6px;background:#14101f;color:#d7afff;border:1px solid #5f5f87;border-radius:10px;font:600 14px system-ui,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;cursor:pointer}
 #bar button:active{background:#3a2a5c;color:#fff}
 #bar button:focus-visible{outline:2px solid #af87ff;outline-offset:2px}</style></head>
 <body><canvas id="c"></canvas>
-<div id="bar"><button id="bPause">pause</button><button id="bSlow">slower</button><button id="bFast">faster</button><button id="bRev">reverse</button><button id="bNext">next</button></div>
+<div id="safe"></div><div id="bar"><button id="bPause">pause</button><button id="bSlow">slower</button><button id="bFast">faster</button><button id="bRev">reverse</button><button id="bNext">next</button></div>
 <script>
 // keys: space pause | + / - speed | r reverse | n next message
 // customise via the address bar, e.g. bouquet.html?to=Sam&from=Alex&message=hello&intro=0
@@ -220,14 +221,17 @@ addEventListener('keydown',e=>{const k=e.key;
 
 function frame(now){
  const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;const t=(now-start)/1000;
- const wrapped=MSGS.map(m=>wrap(m,Math.max(12,cols-4)));
+ // readable text sizes (px): TS = top name, MS = purple message (always smaller)
+ const TS=Math.min(34,Math.max(26,innerWidth*.08)),MS=Math.min(20,Math.max(16,innerWidth*.045)),FONT='Consolas,Menlo,"DejaVu Sans Mono",monospace';
+ const safe=document.getElementById('safe').offsetHeight,topRows=Math.ceil((safe+TS+14)/chh);
+ const wrapped=MSGS.map(m=>wrap(m,Math.max(12,Math.floor((innerWidth-24)/(MS*.6)))));
  const msgRows=Math.min(3,Math.max(...wrapped.map(w=>w.length)));
- viewRows=Math.max(6,rows-msgRows-1-1);scale=Math.max(1,Math.min((viewRows-2)/1.8,(cols-2)/(innerWidth<innerHeight?3.9:3.5)));
+ const msgSpace=Math.ceil(msgRows*MS*1.35/chh);viewRows=Math.max(6,rows-msgSpace-1-1);scale=Math.max(1,Math.min((viewRows-2-topRows)/1.8,(cols-2)/(innerWidth<innerHeight?3.9:3.5)));
  const K=Math.round(clamp(scale/24,.6,1.6)*4)/4;if(K!==sceneK){scene=buildScene(K);sceneK=K}
  if(spinOn)ang+=SPIN*spinMul*dt;particles(dt);
  CH.fill(' ');CL.fill(0);Z.fill(-1e9);
  const tilt=TILT+.035*Math.sin(t*.5),ca=Math.cos(ang),sa=Math.sin(ang),ct=Math.cos(tilt),st=Math.sin(tilt),
- sxs=scale*2,cx=cols/2,cy=1+(TOP-PIV)*scale+Math.max(0,(viewRows-2-1.8*scale)/2);cam=[ca,sa,ct,st,cx,cy,sxs,scale];
+ sxs=scale*2,cx=cols/2,cy=1+topRows+(TOP-PIV)*scale+Math.max(0,(viewRows-2-topRows-1.8*scale)/2);cam=[ca,sa,ct,st,cx,cy,sxs,scale];
  const plot=(col,row,z,ch,color)=>{if(row>=0&&row<viewRows&&col>=0&&col<cols){const i=row*cols+col;if(z>Z[i]){Z[i]=z;CH[i]=ch;CL[i]=color}}};
  const project=(x,y,z)=>{const xr=x*ca-z*sa,zr=x*sa+z*ca,yp=y-PIV,yt=yp*ct-zr*st,zt=yp*st+zr*ct,f=CD/(CD-zt);
   return[Math.floor(cx+xr*f*sxs),Math.floor(cy-yt*scale*f),zt]};
@@ -247,15 +251,12 @@ function frame(now){
    const a=ph+t*om-k*.1*(om>0?1:-1),[c,r,zt]=project(rad*Math.cos(a),y0+.08*Math.sin(t*.9+ph),rad*Math.sin(a));plot(c,r,zt+.1,chh2,col)})}
  // text
  const shift=Math.floor(t*8),put=(r,c,ch,col)=>{if(r>=0&&r<rows&&c>=0&&c<cols){CH[r*cols+c]=ch;CL[r*cols+c]=col}};
- if(TO){const label='for '+TO,s0=Math.max(0,Math.floor((cols-label.length)/2));[...label].forEach((ch,i)=>{if(ch!==' ')put(0,s0+i,ch,MSG_COLORS[(i+shift)%10])})}
  const hint=clamp((11-t)/2,0,1);
- if(hint>0&&cols>=70&&!COARSE){const txt='space pause  \u00b7  +/- spin  \u00b7  r reverse  \u00b7  n next',lim=TO?Math.floor((cols-TO.length)/2)-8:cols-1;
+ if(hint>0&&cols>=70&&!COARSE){const txt='space pause  \u00b7  +/- spin  \u00b7  r reverse  \u00b7  n next',lim=TO?Math.floor((cols-('for '+TO).length*TS*.6/cw)/2)-2:cols-1;
   [...txt].forEach((ch,i)=>{if(ch!==' '&&i+1<lim)put(0,i+1,ch,hint>.5?240:238)})}
  const lines=wrapped[msgI].slice(0,3),nTot=lines.reduce((a,l)=>a+l.length,0),[lo,hi,done]=msgPhase(nTot,t-msgT0);
  if(done){msgI=(msgI+1)%MSGS.length;msgT0=t}
  const typing=lo===0&&hi<nTot&&Math.floor(t*3)%2===0;let idx=0;
- lines.forEach((line,li)=>{const r=viewRows+1+li,s0=Math.max(0,Math.floor((cols-line.length)/2));
-  [...line].forEach((ch,i)=>{if(lo<=idx&&idx<hi&&ch!==' ')put(r,s0+i,ch,MSG_COLORS[(idx+shift)%10]);else if(idx===hi&&typing)put(r,s0+i,'_',211);idx++})});
  const s0=Math.max(0,Math.floor((cols-SIG.length)/2)),pulse=238+Math.floor(2*(.5+.5*Math.sin(t*1.5)));
  [...SIG].forEach((ch,i)=>put(rows-1,s0+i,ch,pulse));
  // paint
@@ -263,6 +264,14 @@ function frame(now){
  let lastc=-1;
  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const ch=CH[r*cols+c];if(ch===' ')continue;
   const col=CL[r*cols+c];if(col!==lastc){ctx.fillStyle=RGB[col];lastc=col}ctx.fillText(ch,c*cw,r*chh)}
- requestAnimationFrame(frame)}
+ bigText();
+ requestAnimationFrame(frame);
+ function bigText(){
+  const line1=(str,y,size,each)=>{ctx.font=`bold ${size}px ${FONT}`;const w=ctx.measureText('M').width,x=(innerWidth-w*str.length)/2;[...str].forEach((ch,i)=>{const col=each(i);if(col!=null){ctx.fillStyle=RGB[col];ctx.fillText(ch,x+i*w,y)}})};
+  ctx.save();
+  if(TO){const label='for '+TO;line1(label,safe+8,Math.min(TS,(innerWidth-16)/(label.length*.6)),i=>MSG_COLORS[(i+shift)%10])}
+  let n=0;lines.forEach((line,li)=>{const start=n;n+=line.length;const chars=[...line],cur=typing&&hi>=start&&hi<n?hi-start:-1;if(cur>=0)chars[cur]='_';
+   line1(chars.join(''),(viewRows+1)*chh+li*MS*1.35,MS,i=>i===cur?211:(lo<=start+i&&start+i<hi?MSG_COLORS[(start+i+shift)%10]:null))});
+  ctx.restore()}}
 requestAnimationFrame(frame);
 </script></body></html>
